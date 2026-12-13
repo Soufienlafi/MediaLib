@@ -1,0 +1,82 @@
+@page "/mes-emprunts"
+@attribute [Authorize]
+@inject IEmpruntApiService EmpruntApiService
+
+<PageTitle>Mes emprunts</PageTitle>
+
+<h3>Mes emprunts</h3>
+
+@if (emprunts == null)
+{
+    <p>Chargement...</p>
+}
+else if (!emprunts.Any())
+{
+    <p>Vous n'avez aucun emprunt.</p>
+}
+else
+{
+    <h5>En cours</h5>
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Livre</th>
+                <th>Date emprunt</th>
+                <th>Retour prevu</th>
+                <th>Statut</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var e in emprunts.Where(x => x.DateRetourEffective == null))
+            {
+                <tr class="@(e.EnRetard ? "table-danger" : "")">
+                    <td>@e.LivreTitre</td>
+                    <td>@e.DateEmprunt.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                    <td>@e.DateRetourPrevue.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                    <td>
+                        @if (e.EnRetard)
+                        {
+                            <span class="badge bg-danger">En retard</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-success">En cours</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <h5>Historique</h5>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Livre</th>
+                <th>Date emprunt</th>
+                <th>Retour prevu</th>
+                <th>Retour effectif</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var e in emprunts.Where(x => x.DateRetourEffective != null))
+            {
+                <tr>
+                    <td>@e.LivreTitre</td>
+                    <td>@e.DateEmprunt.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                    <td>@e.DateRetourPrevue.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                    <td>@e.DateRetourEffective?.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<EmpruntDto>? emprunts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        emprunts = await EmpruntApiService.GetMesEmprunts();
+    }
+}

@@ -1,0 +1,72 @@
+@page "/profil"
+@attribute [Authorize]
+@inject IAuthApiService AuthApiService
+
+<PageTitle>Mon profil</PageTitle>
+
+<h3>Mon profil</h3>
+
+@if (profile == null)
+{
+    <p>Chargement...</p>
+}
+else
+{
+    <div class="mb-3">
+        <p><strong>Email :</strong> @profile.Email</p>
+        <p><strong>Date inscription :</strong> @profile.DateInscription.ToLocalTime().ToString("dd/MM/yyyy")</p>
+        <p><strong>Roles :</strong> @string.Join(", ", profile.Roles)</p>
+    </div>
+
+    <EditForm Model="model" OnValidSubmit="Save">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        <div class="mb-3">
+            <label class="form-label">Prenom</label>
+            <InputText class="form-control" @bind-Value="model.Prenom" />
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Nom</label>
+            <InputText class="form-control" @bind-Value="model.Nom" />
+        </div>
+        <button class="btn btn-primary" type="submit">Enregistrer</button>
+    </EditForm>
+
+    @if (!string.IsNullOrEmpty(message))
+    {
+        <div class="alert @messageClass mt-3">@message</div>
+    }
+}
+
+@code {
+    private UserProfileDto? profile;
+    private UpdateProfileDto model = new UpdateProfileDto();
+    private string? message;
+    private string messageClass = "alert-info";
+
+    protected override async Task OnInitializedAsync()
+    {
+        profile = await AuthApiService.GetProfile();
+        if (profile != null)
+        {
+            model.Nom = profile.Nom;
+            model.Prenom = profile.Prenom;
+        }
+    }
+
+    private async Task Save()
+    {
+        var ok = await AuthApiService.UpdateProfile(model);
+        if (ok)
+        {
+            message = "Profil mis a jour.";
+            messageClass = "alert-success";
+            profile = await AuthApiService.GetProfile();
+        }
+        else
+        {
+            message = "Erreur lors de la mise a jour.";
+            messageClass = "alert-danger";
+        }
+    }
+}

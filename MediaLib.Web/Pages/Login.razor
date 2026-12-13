@@ -1,0 +1,62 @@
+@page "/connexion"
+@inject IAuthApiService AuthApiService
+@inject NavigationManager Navigation
+
+<PageTitle>Connexion</PageTitle>
+
+<h3>Connexion</h3>
+
+<div class="row">
+    <div class="col-md-6">
+        <EditForm Model="model" OnValidSubmit="HandleLogin">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <div class="mb-3">
+                <label class="form-label">Email</label>
+                <InputText class="form-control" @bind-Value="model.Email" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Mot de passe</label>
+                <InputText class="form-control" @bind-Value="model.Password" type="password" />
+            </div>
+
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <div class="alert alert-danger">@errorMessage</div>
+            }
+
+            <button class="btn btn-primary" type="submit" disabled="@isBusy">Se connecter</button>
+            <a class="btn btn-link" href="inscription">Creer un compte</a>
+        </EditForm>
+
+        <div class="alert alert-info mt-4">
+            <strong>Note securite :</strong> le jeton JWT est stocke dans le localStorage du navigateur pour simplifier la gestion de session cote client. Ce choix expose le jeton a un risque XSS si du code malveillant est injecte dans la page. Un stockage en cookie HttpOnly reduirait le risque XSS mais demanderait une protection CSRF. Dans cette application, les echanges sont faits en HTTPS et les donnees affichees sont encodees par Blazor.
+        </div>
+    </div>
+</div>
+
+@code {
+    private LoginDto model = new LoginDto();
+    private string? errorMessage;
+    private bool isBusy;
+
+    [SupplyParameterFromQuery]
+    public string? returnUrl { get; set; }
+
+    private async Task HandleLogin()
+    {
+        isBusy = true;
+        errorMessage = null;
+        var result = await AuthApiService.Login(model);
+        if (result.IsAuthenticated)
+        {
+            Navigation.NavigateTo(string.IsNullOrWhiteSpace(returnUrl) ? "/" : "/" + returnUrl.TrimStart('/'));
+        }
+        else
+        {
+            errorMessage = result.Message;
+        }
+        isBusy = false;
+    }
+}

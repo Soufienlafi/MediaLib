@@ -1,0 +1,131 @@
+@page "/admin"
+@attribute [Authorize(Roles = "Admin")]
+@inject IAdminApiService AdminApiService
+
+<PageTitle>Administration</PageTitle>
+
+<h3>Administration des utilisateurs</h3>
+
+@if (!string.IsNullOrEmpty(message))
+{
+    <div class="alert @messageClass">@message</div>
+}
+
+@if (users == null)
+{
+    <p>Chargement...</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Nom</th>
+                <th>Email</th>
+                <th>Roles</th>
+                <th>Statut</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var user in users)
+            {
+                <tr>
+                    <td>@user.Prenom @user.Nom</td>
+                    <td>@user.Email</td>
+                    <td>@string.Join(", ", user.Roles)</td>
+                    <td>
+                        @if (user.IsActive)
+                        {
+                            <span class="badge bg-success">Actif</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">Desactive</span>
+                        }
+                    </td>
+                    <td>
+                        <select class="form-select form-select-sm d-inline-block w-auto me-2" value="@GetSelectedRole(user.Id)" @onchange="(e) => SetSelectedRole(user.Id, e.Value?.ToString())">
+                            <option value="Membre">Membre</option>
+                            <option value="Bibliothecaire">Bibliothecaire</option>
+                            <option value="Admin">Admin</option>
+                        </select>
+                        <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => UpdateRole(user.Id)">Changer role</button>
+                        @if (user.IsActive)
+                        {
+                            <button class="btn btn-sm btn-outline-warning" @onclick="() => ToggleActivation(user.Id, false)">Desactiver</button>
+                        }
+                        else
+                        {
+                            <button class="btn btn-sm btn-outline-success" @onclick="() => ToggleActivation(user.Id, true)">Activer</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<UserAdminDto>? users;
+    private Dictionary<string, string> selectedRoles = new Dictionary<string, string>();
+    private string? message;
+    private string messageClass = "alert-info";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Charger();
+    }
+
+    private async Task Charger()
+    {
+        users = await AdminApiService.GetUsers();
+        selectedRoles = users.ToDictionary(u => u.Id, u => u.Roles.FirstOrDefault() ?? "Membre");
+    }
+
+    private string GetSelectedRole(string userId)
+    {
+        return selectedRoles.ContainsKey(userId) ? selectedRoles[userId] : "Membre";
+    }
+
+    private void SetSelectedRole(string userId, string? role)
+    {
+        if (!string.IsNullOrEmpty(role))
+        {
+            selectedRoles[userId] = role;
+        }
+    }
+
+    private async Task UpdateRole(string userId)
+    {
+        var role = GetSelectedRole(userId);
+        var response = await AdminApiService.UpdateRole(userId, role);
+        if (response.IsSuccessStatusCode)
+        {
+            message = "Role mis a jour.";
+            messageClass = "alert-success";
+            await Charger();
+        }
+        else
+        {
+            message = "Erreur lors de la mise a jour du role.";
+            messageClass = "alert-danger";
+        }
+    }
+
+    private async Task ToggleActivation(string userId, bool isActive)
+    {
+        var response = await AdminApiService.SetActivation(userId, isActive);
+        if (response.IsSuccessStatusCode)
+        {
+            message = isActive ? "Compte active." : "Compte desactive.";
+            messageClass = "alert-success";
+            await Charger();
+        }
+        else
+        {
+            message = "Erreur lors de la mise a jour du compte.";
+            messageClass = "alert-danger";
+        }
+    }
+}

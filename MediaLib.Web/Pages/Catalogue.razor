@@ -1,0 +1,126 @@
+@page "/catalogue"
+@inject ILivreApiService LivreApiService
+@inject ICatalogueApiService CatalogueApiService
+
+<PageTitle>Catalogue</PageTitle>
+
+<h3>Catalogue</h3>
+
+<div class="row mb-3">
+    <div class="col-md-4">
+        <input class="form-control" placeholder="Rechercher par titre ou auteur" @bind="search" />
+    </div>
+    <div class="col-md-3">
+        <select class="form-select" @bind="selectedCategorieId">
+            <option value="">Toutes les categories</option>
+            @foreach (var c in categories)
+            {
+                <option value="@c.Id">@c.Libelle</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select class="form-select" @bind="sort">
+            <option value="">Titre (A-Z)</option>
+            <option value="titre_desc">Titre (Z-A)</option>
+            <option value="annee">Annee (croissant)</option>
+            <option value="annee_desc">Annee (decroissant)</option>
+            <option value="disponibles">Disponibilite</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <button class="btn btn-primary w-100" @onclick="Rechercher">Rechercher</button>
+    </div>
+</div>
+
+@if (result == null)
+{
+    <p>Chargement...</p>
+}
+else if (!result.Items.Any())
+{
+    <p>Aucun livre trouve.</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Titre</th>
+                <th>Auteur</th>
+                <th>Categorie</th>
+                <th>Annee</th>
+                <th>Disponibles</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var livre in result.Items)
+            {
+                <tr>
+                    <td>@livre.Titre</td>
+                    <td>@livre.AuteurNom</td>
+                    <td>@livre.CategorieLibelle</td>
+                    <td>@livre.AnneePublication</td>
+                    <td>@livre.NombreDisponibles / @livre.NombreExemplaires</td>
+                    <td><a class="btn btn-sm btn-outline-primary" href="catalogue/@livre.Id">Detail</a></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <div class="d-flex justify-content-between align-items-center">
+        <span>Total : @result.TotalCount</span>
+        <div>
+            <button class="btn btn-outline-secondary me-2" @onclick="PagePrecedente" disabled="@(page <= 1)">Precedent</button>
+            <span>Page @(page)</span>
+            <button class="btn btn-outline-secondary ms-2" @onclick="PageSuivante" disabled="@(page * pageSize >= result.TotalCount)">Suivant</button>
+        </div>
+    </div>
+}
+
+@code {
+    private PagedResult<LivreDto>? result;
+    private List<CategorieDto> categories = new List<CategorieDto>();
+    private string? search;
+    private string selectedCategorieId = string.Empty;
+    private string sort = string.Empty;
+    private int page = 1;
+    private int pageSize = 10;
+
+    protected override async Task OnInitializedAsync()
+    {
+        categories = await CatalogueApiService.GetCategories();
+        await Charger();
+    }
+
+    private async Task Charger()
+    {
+        int? catId = int.TryParse(selectedCategorieId, out var c) ? c : null;
+        result = await LivreApiService.GetLivres(search, catId, string.IsNullOrEmpty(sort) ? null : sort, page, pageSize);
+    }
+
+    private async Task Rechercher()
+    {
+        page = 1;
+        await Charger();
+    }
+
+    private async Task PagePrecedente()
+    {
+        if (page > 1)
+        {
+            page--;
+            await Charger();
+        }
+    }
+
+    private async Task PageSuivante()
+    {
+        if (result != null && page * pageSize < result.TotalCount)
+        {
+            page++;
+            await Charger();
+        }
+    }
+}

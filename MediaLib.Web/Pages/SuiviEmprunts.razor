@@ -1,0 +1,135 @@
+@page "/suivi-emprunts"
+@attribute [Authorize(Roles = "Bibliothecaire,Admin")]
+@inject IEmpruntApiService EmpruntApiService
+
+<PageTitle>Suivi des emprunts</PageTitle>
+
+<h3>Suivi des emprunts</h3>
+
+<div class="mb-3">
+    <label class="form-label me-2">Filtre :</label>
+    <select class="form-select d-inline-block w-auto" @bind="filtre">
+        <option value="tous">Tous</option>
+        <option value="retard">En retard</option>
+        <option value="encours">En cours</option>
+    </select>
+    <button class="btn btn-primary ms-2" @onclick="Charger">Appliquer</button>
+</div>
+
+@if (!string.IsNullOrEmpty(message))
+{
+    <div class="alert @messageClass">@message</div>
+}
+
+@if (emprunts == null)
+{
+    <p>Chargement...</p>
+}
+else if (!emprunts.Any())
+{
+    <p>Aucun emprunt.</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Livre</th>
+                <th>Emprunteur</th>
+                <th>Date emprunt</th>
+                <th>Retour prevu</th>
+                <th>Retour effectif</th>
+                <th>Statut</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var e in emprunts)
+            {
+                <tr class="@(e.EnRetard ? "table-danger" : "")">
+                    <td>@e.LivreTitre</td>
+                    <td>@e.UtilisateurNom</td>
+                    <td>@e.DateEmprunt.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                    <td>@e.DateRetourPrevue.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                    <td>@(e.DateRetourEffective?.ToLocalTime().ToString("dd/MM/yyyy") ?? "-")</td>
+                    <td>
+                        @if (e.DateRetourEffective != null)
+                        {
+                            <span class="badge bg-secondary">Retourne</span>
+                        }
+                        else if (e.EnRetard)
+                        {
+                            <span class="badge bg-danger">En retard</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-success">En cours</span>
+                        }
+                    </td>
+                    <td>
+                        @if (e.DateRetourEffective == null)
+                        {
+                            <button class="btn btn-sm btn-outline-success" @onclick="() => Retourner(e.Id)">Retour</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<EmpruntDto>? emprunts;
+    private string filtre = "tous";
+    private string? message;
+    private string messageClass = "alert-info";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Charger();
+    }
+
+    private async Task Charger()
+    {
+        bool? enRetard = filtre switch
+        {
+            "retard" => true,
+            "encours" => false,
+            _ => null
+        };
+
+        var all = await EmpruntApiService.GetEmprunts(enRetard);
+        if (filtre == "encours")
+        {
+            emprunts = all.Where(e => e.DateRetourEffective == null).ToList();
+        }
+        else
+        {
+            emprunts = all;
+        }
+    }
+
+    private async Task Retourner(int id)
+    {
+        var response = await EmpruntApiService.Retourner(id);
+        if (response.IsSuccessStatusCode)
+        {
+            message = "Retour enregistre.";
+            messageClass = "alert-success";
+            await Charger();
+        }
+        else
+        {
+            try
+            {
+                var error = await response.Content.ReadFromJsonAsync<Dictionary<string, string>>();
+                message = error != null && error.ContainsKey("message") ? error["message"] : "Erreur lors du retour.";
+            }
+            catch
+            {
+                message = "Erreur lors du retour.";
+            }
+            messageClass = "alert-danger";
+        }
+    }
+}

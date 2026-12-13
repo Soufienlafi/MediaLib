@@ -1,0 +1,56 @@
+﻿@page "/"
+@inject ILivreApiService LivreApiService
+
+<PageTitle>MediaLib</PageTitle>
+
+<h1>MediaLib</h1>
+<p>Bienvenue sur l'application de gestion de bibliotheque municipale.</p>
+
+<h4>Derniers livres ajoutes</h4>
+
+@if (livres == null)
+{
+    <p>Chargement...</p>
+}
+else if (!livres.Any())
+{
+    <p>Aucun livre disponible.</p>
+}
+else
+{
+    <div class="row">
+        @foreach (var livre in livres)
+        {
+            <div class="col-md-4 mb-3">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h5 class="card-title">@livre.Titre</h5>
+                        <h6 class="card-subtitle mb-2 text-muted">@livre.AuteurNom</h6>
+                        <p class="card-text">@livre.CategorieLibelle - @livre.AnneePublication</p>
+                        <p class="card-text">
+                            @if (livre.NombreDisponibles > 0)
+                            {
+                                <span class="badge bg-success">Disponible (@livre.NombreDisponibles)</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Indisponible</span>
+                            }
+                        </p>
+                        <a class="btn btn-sm btn-outline-primary" href="catalogue/@livre.Id">Voir le detail</a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<LivreDto>? livres;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await LivreApiService.GetLivres(null, null, "annee_desc", 1, 6);
+        livres = result.Items;
+    }
+}
